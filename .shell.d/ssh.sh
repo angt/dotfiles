@@ -76,4 +76,4 @@ chmod 700 ~/.ssh
 
 chmod 600 ~/.ssh/config ~/.ssh/known_hosts ~/.ssh/authorized_keys
 
-shell_ssh_agent
+#shell_ssh_agent
