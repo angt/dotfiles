@@ -65,6 +65,15 @@ shell_source() {
 	unset _ss_x _ss_g _ss_f
 }
 
+shell_edit() {
+	[ -e ~/.git ] && return
+	mv ~/.shell.git ~/.git &&
+	git -C ~ config core.bare false &&
+	case "$(git -C ~ remote get-url --push origin)" in
+	(https://*) git -C ~ remote set-url --push origin gh:angt/dotfiles
+	esac
+}
+
 shell_reload() {
 	USER=$(id -un)
 	[ "$HOME" ] || eval "HOME=~$USER"
@@ -74,7 +83,9 @@ shell_reload() {
 	unset LD_PRELOAD LD_LIBRARY_PATH DYLD_LIBRARY_PATH
 	shell_add_path ~/.bin
 	shell_source ~/.shell.d
-	[ -f ~/.local.sh ] && . ~/.local.sh
+	[   -f ~/.local.sh  ] && . ~/.local.sh
+	[   -e ~/.git       ] &&
+	[ ! -e ~/.shell.git ] && mv ~/.git ~/.shell.git
 	hash -r 2>/dev/null || :
 }
 

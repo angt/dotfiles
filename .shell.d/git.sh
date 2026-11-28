@@ -10,13 +10,3 @@ shell_install_git() (
 	./configure --prefix="$HOME/.local/usr"
 	make install -j"$(nproc)"
 )
-
-shell_git() {
-	git -C "$HOME" \
-		--git-dir="$HOME/.shell.git" \
-		--work-tree="$HOME" "$@"
-}
-
-case "$(shell_git remote get-url --push origin)" in
-(https://*) shell_git remote set-url --push origin gh:angt/dotfiles
-esac
