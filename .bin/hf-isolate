@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+
+import argparse
+import getpass
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import warnings
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def whoami(token):
+    if not re.fullmatch(r"hf_[A-Za-z0-9_]+", token):
+        raise ValueError("Invalid HF token format.")
+    request = urllib.request.Request(
+        "https://huggingface.co/api/whoami-v2",
+        headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.build_opener(NoRedirect).open(request, timeout=30) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        raise ValueError("HF authentication check failed: HTTP %d." % error.code) from None
+    except (OSError, urllib.error.URLError):
+        raise ValueError("Could not contact huggingface.co.") from None
+
+
+def verify(info, permissions, expected_id=None):
+    if info["type"] != "user" or not isinstance(info["id"], str) or not info["id"]:
+        raise ValueError("Expected a personal user token.")
+    if expected_id is not None and info["id"] != expected_id:
+        raise ValueError("The new token belongs to a different account than HF_TOKEN.")
+    access = info["auth"]["accessToken"]
+    if access["role"] != "fineGrained":
+        raise ValueError("Expected a fine-grained token, not a read/write token.")
+    fine = access["fineGrained"]
+    scopes = fine["scoped"]
+    if (set(fine) - {"scoped", "global", "canReadGatedRepos"}
+            or fine.get("global") or fine.get("canReadGatedRepos")
+            or len(scopes) != 1):
+        raise ValueError("Unexpected permissions: use only the preselected permissions.")
+    scope = scopes[0]
+    if (scope["entity"]["type"] != "user"
+            or scope["entity"]["_id"] != info["id"]
+            or set(scope["permissions"]) != set(permissions)):
+        raise ValueError("Permissions do not match: use only the preselected permissions.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--jobs", action="store_true", help="allow starting/managing your Jobs")
+    parser.add_argument("--provider", action="store_true", help="allow Inference Providers calls")
+    parser.add_argument("--url", action="store_true", help="only print the prefilled creation URL")
+    args = parser.parse_args()
+
+    permissions = ["repo.contribute.write"]
+    if args.jobs:
+        permissions.append("job.write")
+    if args.provider:
+        permissions.append("inference.serverless.write")
+    query = urllib.parse.urlencode({"tokenType": "fineGrained", "preset": "custom",
+                                    "ownUserPermissions": permissions}, doseq=True)
+    url = "https://huggingface.co/settings/tokens/new?" + query
+    if args.url:
+        print(url)
+        return
+
+    original = os.environ.get("HF_TOKEN", "").strip()
+    expected_id = whoami(original)["id"] if original else None
+    if sys.platform == "darwin":
+        try:
+            subprocess.run(["/usr/bin/open", url], check=True, stdout=subprocess.DEVNULL)
+        except (OSError, subprocess.CalledProcessError):
+            print(url, file=sys.stderr)
+    else:
+        print(url, file=sys.stderr)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        token = getpass.getpass("New HF token (hidden): ").strip()
+    if original and token == original:
+        raise ValueError("Paste the newly created token, not the original HF_TOKEN.")
+    verify(whoami(token), permissions, expected_id)
+    print("export HF_TOKEN=" + shlex.quote(token))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
+        sys.exit("hf-isolate: cancelled or no terminal available for hidden input.")
+    except (KeyError, TypeError, AttributeError):
+        sys.exit("hf-isolate: unexpected HF response; no token exported.")
+    except ValueError as error:
+        sys.exit("hf-isolate: " + str(error))
