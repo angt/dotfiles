@@ -1,5 +1,10 @@
 # shellcheck disable=1090
 
+shell_install_ssh_seed() (
+	shell_clone_tmp ssh-seed https://github.com/angt/ssh-seed &&
+	zig build -Doptimize=ReleaseFast install --prefix ~/.local
+)
+
 shell_ssh_agent() {
 	test -S "$SSH_AUTH_SOCK" && return
 	[ -f ~/.ssh/agent ] && . ~/.ssh/agent
