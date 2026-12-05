@@ -6,4 +6,5 @@ _shell_ssh_add_p384() {
   COMPREPLY=( $(compgen -W "$(secret list ssh | grep -v host)" -- "$cur") )
 }
 
+[ "$SECRET_AGENT" ] &&
 complete -F _shell_ssh_add_p384 shell_ssh_add_p384
