@@ -82,6 +82,10 @@ mkdir -p ~/.ssh ~/.ssh/config.d
 chmod 700 ~/.ssh ~/.ssh/config.d
 
 [ -f ~/.ssh/config ] || cat > ~/.ssh/config <<-EOF
+	Host *
+	    ForwardAgent no
+	    IdentitiesOnly yes
+
 	Include config.d/*
 	EOF
 
