@@ -10,8 +10,7 @@ shell_ssh_agent() {
 	[ -f ~/.ssh/agent ] && . ~/.ssh/agent
 	test -S "$SSH_AUTH_SOCK" && kill -0 "$SSH_AGENT_PID" 2>/dev/null && return
 	shell_has_cmd ssh-agent &&
-	ssh-agent > ~/.ssh/agent &&
-	chmod 600 ~/.ssh/agent &&
+	(umask 077 && ssh-agent -s > ~/.ssh/agent) &&
 	. ~/.ssh/agent
 }
 
@@ -21,19 +20,56 @@ shell_ssh_host_is_valid() {
 
 shell_ssh_host_exists() {
 	shell_ssh_host_is_valid "$1" &&
-	grep -sq "^Host $1$" ~/.ssh/config
+	[ -f ~/.ssh/config.d/"$1" ]
 }
 
 shell_ssh_host_rm() {
 	shell_ssh_host_exists "$1" &&
-	sed "/^Host $1$/,/^$/d" ~/.ssh/config > ~/.ssh/config.new &&
-	mv ~/.ssh/config.new ~/.ssh/config
+	rm -f ~/.ssh/config.d/"$1" &&
 	shell_reload
 }
 
-shell_ssh_host_addr() {
-	ssh -G "$@" 2>/dev/null | sed -n 's/^hostname //p'
+shell_ssh_host_add() {
+	shell_ssh_host_is_valid "$1" || return
+	shell_ssh_host_exists   "$1" && return
+	(
+		echo "Host $1"
+		shift
+		while [ "$#" -ge 2 ]; do
+			echo "    $1 $2"
+			shift 2
+		done
+	) > ~/.ssh/config.d/"$1" &&
+	chmod 600 ~/.ssh/config.d/"$1" &&
+	shell_reload
 }
+
+shell_ssh_hosts() {
+	for f in ~/.ssh/config.d/*; do
+		[ -f "$f" ] && printf '%s\n' "${f##*/}"
+	done
+}
+
+_shell_ssh_add() {
+	case "$(uname -s)" in
+	(Darwin) set -- "$@" --apple-use-keychain ;;
+	esac
+	while [ "$_h" ]; do
+		_v="${_h%%;*}"
+		_h="${_h#*;}"
+		[ "$_v" ] && set -- "$@" -h "$_v"
+	done
+	unset _h _v
+	ssh-add "$@" -
+}
+
+shell_ssh_add_p384() (
+	[ "$#" -gt 0 ] || exit
+	_h="$(secret show "$1/host" 2>/dev/null);"
+	secret show "$1" \
+		| shell_before -- ssh-seed p384 -s -C "$@" \
+		| shell_after -- _shell_ssh_add "$@"
+)
 
 shell_ssh_pubkey() {
 	if [ "$1" ]
@@ -42,37 +78,16 @@ shell_ssh_pubkey() {
 	fi
 }
 
-shell_ssh_host_add() {
-	shell_ssh_host_is_valid "$1" || return
-	shell_ssh_host_exists   "$1" || {
-		echo "Host $1"
-		shift
-		while [ "$#" -ge 2 ]; do
-			echo "    $1 $2"
-			shift 2
-		done
-		echo
-	} >> ~/.ssh/config
-	shell_reload
-}
-
-shell_ssh_hosts() {
-	sed -nE 's/^Host[[:space:]]+//p' ~/.ssh/config | sort -u
-}
-
-mkdir -p ~/.ssh
-chmod 700 ~/.ssh
+mkdir -p ~/.ssh ~/.ssh/config.d
+chmod 700 ~/.ssh ~/.ssh/config.d
 
 [ -f ~/.ssh/config ] || cat > ~/.ssh/config <<-EOF
-	Host *
-	HostKeyAlgorithms ssh-ed25519
+	Include config.d/*
 	EOF
 
 [ -f ~/.ssh/known_hosts ] || cat > ~/.ssh/known_hosts <<-EOF
-	gitlab.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAfuCHKVTjquxvt6CM6tdG4SLp1Btn/nOeHHE5UOzRdf
 	github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
 	hf.co ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINJjhgtT9FOQrsVSarIoPVI1jFMh3VSHdKfdqp/O776s
-	codeberg.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIVIC02vnjFyL+I4RHfvIGNtOgJMe769VTF1VR4EB3ZB
 	EOF
 
 [ -f ~/.ssh/authorized_keys ] || cat > ~/.ssh/authorized_keys <<-EOF

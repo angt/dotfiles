@@ -47,6 +47,30 @@ shell_add_manpath() {
 	unset f
 }
 
+shell_before() {
+	_sep=$1 _cmd=$2; shift 2
+	_n=$#
+	while [ "$_n" -gt 0 ]; do
+		_a=$1; shift; _n=$((_n - 1))
+		[ "$_a" = "$_sep" ] && { shift "$_n"; break; }
+		set -- "$@" "$_a"
+	done
+	set -- "$_cmd" "$@"
+	unset _sep _cmd _n _a
+	"$@"
+}
+
+shell_after() {
+	_sep=$1 _cmd=$2; shift 2
+	while [ "$#" -gt 0 ]; do
+		_a=$1; shift
+		[ "$_a" = "$_sep" ] && break
+	done
+	set -- "$_cmd" "$@"
+	unset _sep _cmd _a
+	"$@"
+}
+
 shell_source() {
 	[ "$1" ] || return
 	set -- "${1%/}"
