@@ -63,11 +63,11 @@ _shell_ssh_add() {
 	ssh-add "$@" -
 }
 
-shell_ssh_add_p384() (
-	[ "$#" -gt 0 ] || exit
+shell_ssh_add() (
+	_a="$1"; shift
 	_h="$(secret show "$1/host" 2>/dev/null);"
 	secret show "$1" \
-		| shell_before -- ssh-seed p384 -s -C "$@" \
+		| shell_before -- ssh-seed "$_a" -s -C "$@" \
 		| shell_after -- _shell_ssh_add "$@"
 )
 
