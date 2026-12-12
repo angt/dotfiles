@@ -84,20 +84,30 @@ chmod 700 ~/.ssh ~/.ssh/config.d
 [ -f ~/.ssh/config ] || cat > ~/.ssh/config <<-EOF
 	Host *
 	    ForwardAgent no
-	    IdentitiesOnly yes
+	    IdentitiesOnly no
 
 	Include config.d/*
 	EOF
 
-[ -f ~/.ssh/known_hosts ] || cat > ~/.ssh/known_hosts <<-EOF
+[ -f ~/.ssh/git_known_hosts ] || cat > ~/.ssh/git_known_hosts <<-EOF
 	github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
-	hf.co ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINJjhgtT9FOQrsVSarIoPVI1jFMh3VSHdKfdqp/O776s
+	hf.co ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGNYgm/8BnQtYUvEuKYVv0k7zbhdJO7P+EdZMOlMqVVb
+	EOF
+
+[ -f ~/.ssh/config.d/git ] || cat > ~/.ssh/config.d/git <<-EOF
+	Host github.com hf.co
+		    UserKnownHostsFile ~/.ssh/git_known_hosts
+		    GlobalKnownHostsFile /dev/null
+		    StrictHostKeyChecking yes
+		    UpdateHostKeys no
+		    CheckHostIP no
 	EOF
 
 [ -f ~/.ssh/authorized_keys ] || cat > ~/.ssh/authorized_keys <<-EOF
 	ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIArbSYP0EYqQQnBuIoTGvNUcOA5TJGdsDUMLg/OSt2zv angt
 	EOF
 
-chmod 600 ~/.ssh/config ~/.ssh/known_hosts ~/.ssh/authorized_keys
+find ~/.ssh/config ~/.ssh/config.d/* ~/.ssh/*known_hosts ~/.ssh/authorized_keys \
+	-prune -type f -exec chmod 600 {} +
 
 #shell_ssh_agent
