@@ -46,6 +46,9 @@ case "$1" in
 	ps1)
 		_pretty bold
 		[ "$SECRET_AGENT" ] && _pretty red "SECRET "
+		case "$SSH_AUTH_SOCK" in
+		(*/.ssh/seed-agent.*) _pretty red "SSH "
+		esac
 		_pretty_user
 		_pretty gray " at "
 		_pretty blue "$(hostname)"
