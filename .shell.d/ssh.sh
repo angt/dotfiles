@@ -5,15 +5,6 @@ shell_install_ssh_seed() (
 	zig build -Doptimize=ReleaseFast install --prefix ~/.local
 )
 
-shell_ssh_agent() {
-	test -S "$SSH_AUTH_SOCK" && return
-	[ -f ~/.ssh/agent ] && . ~/.ssh/agent
-	test -S "$SSH_AUTH_SOCK" && kill -0 "$SSH_AGENT_PID" 2>/dev/null && return
-	shell_has_cmd ssh-agent &&
-	(umask 077 && ssh-agent -s > ~/.ssh/agent) &&
-	. ~/.ssh/agent
-}
-
 shell_ssh_host_is_valid() {
 	echo "$1" | grep -sq '^[a-zA-Z][a-zA-Z0-9_-]\{1,\}$'
 }
@@ -50,33 +41,10 @@ shell_ssh_hosts() {
 	done
 }
 
-_shell_ssh_add() {
-	case "$(uname -s)" in
-	(Darwin) set -- "$@" --apple-use-keychain ;;
-	esac
-	while [ "$_h" ]; do
-		_v="${_h%%;*}"
-		_h="${_h#*;}"
-		[ "$_v" ] && set -- "$@" -h "$_v"
-	done
-	unset _h _v
-	ssh-add "$@" -
-}
-
-shell_ssh_add() (
-	_a="$1"; shift
-	_h="$(secret show "$1/host" 2>/dev/null);"
-	secret show "$1" \
-		| shell_before -- ssh-seed "$_a" -s -C "$@" \
-		| shell_after -- _shell_ssh_add "$@"
+shell_ssh_update_id() (
+	ssh-seed "$1" -x "$2" | ssh "$2" \
+		'umask 077 && mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys'
 )
-
-shell_ssh_pubkey() {
-	if [ "$1" ]
-	then ssh-add -L | grep -s -- "$1"
-	else ssh-add -L
-	fi
-}
 
 mkdir -p ~/.ssh ~/.ssh/config.d
 chmod 700 ~/.ssh ~/.ssh/config.d
@@ -103,11 +71,5 @@ chmod 700 ~/.ssh ~/.ssh/config.d
 		    CheckHostIP no
 	EOF
 
-[ -f ~/.ssh/authorized_keys ] || cat > ~/.ssh/authorized_keys <<-EOF
-	ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIArbSYP0EYqQQnBuIoTGvNUcOA5TJGdsDUMLg/OSt2zv angt
-	EOF
-
-find ~/.ssh/config ~/.ssh/config.d/* ~/.ssh/*known_hosts ~/.ssh/authorized_keys \
+find ~/.ssh/config ~/.ssh/config.d/* ~/.ssh/*known_hosts \
 	-prune -type f -exec chmod 600 {} +
-
-#shell_ssh_agent
