@@ -41,10 +41,9 @@ shell_ssh_hosts() {
 	done
 }
 
-shell_ssh_update_id() (
-	ssh-seed "$1" -x "$2" | ssh "$2" \
-		'umask 077 && mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys'
-)
+shell_ssh_update_id() {
+	[ "$1" ] && ssh "$@" 'umask 077 && mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys'
+}
 
 mkdir -p ~/.ssh ~/.ssh/config.d
 chmod 700 ~/.ssh ~/.ssh/config.d
