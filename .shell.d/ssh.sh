@@ -1,8 +1,6 @@
-# shellcheck disable=1090
-
 shell_install_ssh_seed() (
 	shell_clone_tmp ssh-seed https://github.com/angt/ssh-seed &&
-	zig build -Doptimize=ReleaseFast install --prefix ~/.local
+	zig build -Doptimize=fast -p ~/.local
 )
 
 shell_ssh_host_is_valid() {
